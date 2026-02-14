@@ -6,15 +6,14 @@ export type Database = {
           id: string;
           email: string;
           stripe_customer_id: string | null;
-          subscription_status:
-            | "active"
-            | "past_due"
-            | "canceled"
-            | "trialing"
-            | "unpaid"
-            | null;
+          subscription_status: "active" | "past_due" | "canceled" | "trialing" | "unpaid" | null;
           subscription_id: string | null;
           current_period_end: string | null;
+          mrr_cents: number;
+          risk_status: "healthy" | "at_risk" | "recovered" | "lost" | "churned" | "pending";
+          issue_type: string | null;
+          trial_ends_at: string | null;
+          has_payment_method: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -22,15 +21,14 @@ export type Database = {
           id?: string;
           email: string;
           stripe_customer_id?: string | null;
-          subscription_status?:
-            | "active"
-            | "past_due"
-            | "canceled"
-            | "trialing"
-            | "unpaid"
-            | null;
+          subscription_status?: "active" | "past_due" | "canceled" | "trialing" | "unpaid" | null;
           subscription_id?: string | null;
           current_period_end?: string | null;
+          mrr_cents?: number;
+          risk_status?: "healthy" | "at_risk" | "recovered" | "lost" | "churned" | "pending";
+          issue_type?: string | null;
+          trial_ends_at?: string | null;
+          has_payment_method?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -38,15 +36,14 @@ export type Database = {
           id?: string;
           email?: string;
           stripe_customer_id?: string | null;
-          subscription_status?:
-            | "active"
-            | "past_due"
-            | "canceled"
-            | "trialing"
-            | "unpaid"
-            | null;
+          subscription_status?: "active" | "past_due" | "canceled" | "trialing" | "unpaid" | null;
           subscription_id?: string | null;
           current_period_end?: string | null;
+          mrr_cents?: number;
+          risk_status?: "healthy" | "at_risk" | "recovered" | "lost" | "churned" | "pending";
+          issue_type?: string | null;
+          trial_ends_at?: string | null;
+          has_payment_method?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -204,10 +201,10 @@ export type Database = {
   };
 };
 
-// Convenience type aliases
 export type Customer = Database["public"]["Tables"]["customers"]["Row"];
 export type CustomerInsert = Database["public"]["Tables"]["customers"]["Insert"];
 export type CustomerUpdate = Database["public"]["Tables"]["customers"]["Update"];
+export type RiskStatus = Customer["risk_status"];
 
 export type PaymentEvent = Database["public"]["Tables"]["payment_events"]["Row"];
 export type PaymentEventInsert = Database["public"]["Tables"]["payment_events"]["Insert"];

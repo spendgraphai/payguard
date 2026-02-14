@@ -4,6 +4,8 @@ import {
   upsertCustomerFromStripe,
   findCustomerByStripeId,
   updateSubscriptionStatus,
+  updateCustomerRisk,
+  updateCustomerMRR,
 } from "@/lib/services/customer-service";
 import {
   eventAlreadyProcessed,
@@ -17,17 +19,14 @@ import {
 import { scheduleRetry, cancelRetries } from "@/lib/services/retry-service";
 import type Stripe from "stripe";
 
-// Disable body parsing — Stripe needs the raw body for signature verification
 export const runtime = "nodejs";
 
-/** Helper to extract subscription ID from an invoice (Stripe v20+). */
 function getSubscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
   const sub = invoice.parent?.subscription_details?.subscription;
   if (!sub) return null;
   return typeof sub === "string" ? sub : sub.id;
 }
 
-/** Helper to extract customer ID string from a Stripe resource. */
 function getCustomerIdString(
   customer: string | Stripe.Customer | Stripe.DeletedCustomer | null
 ): string | null {
@@ -41,14 +40,9 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.text();
     const signature = req.headers.get("stripe-signature");
-
     if (!signature) {
-      return NextResponse.json(
-        { error: "Missing stripe-signature header" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing stripe-signature header" }, { status: 400 });
     }
-
     event = constructWebhookEvent(body, signature);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
@@ -56,7 +50,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
-  // Idempotency: skip if we've already processed this event
   if (await eventAlreadyProcessed(event.id)) {
     return NextResponse.json({ received: true, skipped: true });
   }
@@ -66,40 +59,33 @@ export async function POST(req: NextRequest) {
       case "invoice.payment_succeeded":
         await handlePaymentSucceeded(event);
         break;
-
       case "invoice.payment_failed":
         await handlePaymentFailed(event);
         break;
-
       case "customer.subscription.updated":
         await handleSubscriptionUpdated(event);
         break;
-
       case "customer.subscription.deleted":
         await handleSubscriptionDeleted(event);
         break;
-
+      case "customer.subscription.trial_will_end":
+        await handleTrialWillEnd(event);
+        break;
       case "customer.created":
       case "customer.updated":
         await handleCustomerUpsert(event);
         break;
-
       default:
         console.log(`Unhandled event type: ${event.type}`);
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error(`Error processing ${event.type}:`, message);
-    return NextResponse.json(
-      { received: true, error: message },
-      { status: 200 }
-    );
+    return NextResponse.json({ received: true, error: message }, { status: 200 });
   }
 
   return NextResponse.json({ received: true });
 }
-
-// --- Event Handlers ---
 
 async function handlePaymentSucceeded(event: Stripe.Event) {
   const invoice = event.data.object as Stripe.Invoice;
@@ -119,11 +105,9 @@ async function handlePaymentSucceeded(event: Stripe.Event) {
   });
 
   if (customer) {
-    // Payment recovered — cancel pending failure emails and retries
     await cancelPendingFailureEmails(customer.id);
     await cancelRetries(invoice.id);
 
-    // Send recovery confirmation email
     await queueRecoveryEmail({
       customerId: customer.id,
       email: customer.email,
@@ -131,14 +115,9 @@ async function handlePaymentSucceeded(event: Stripe.Event) {
       currency: invoice.currency,
     });
 
-    // Ensure subscription status is current
     const subscriptionId = getSubscriptionIdFromInvoice(invoice);
-    await updateSubscriptionStatus(
-      customer.id,
-      "active",
-      subscriptionId,
-      null
-    );
+    await updateSubscriptionStatus(customer.id, "active", subscriptionId, null);
+    await updateCustomerRisk(customer.id, "recovered", "Payment recovered");
   }
 }
 
@@ -147,12 +126,21 @@ async function handlePaymentFailed(event: Stripe.Event) {
   const stripeCustomerId = getCustomerIdString(invoice.customer);
   if (!stripeCustomerId) return;
 
-  // Ensure we have the customer in our DB
   const stripeCustomer = await stripe.customers.retrieve(stripeCustomerId);
   if (stripeCustomer.deleted) return;
 
+  // Fetch subscription for MRR
+  const subscriptionId = getSubscriptionIdFromInvoice(invoice);
+  let subscription: Stripe.Subscription | null = null;
+  if (subscriptionId) {
+    try {
+      subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    } catch { /* ignore */ }
+  }
+
   const customer = await upsertCustomerFromStripe(
-    stripeCustomer as Stripe.Customer
+    stripeCustomer as Stripe.Customer,
+    subscription
   );
 
   await logPaymentEvent({
@@ -165,24 +153,14 @@ async function handlePaymentFailed(event: Stripe.Event) {
     metadata: { invoice_id: invoice.id, attempt: invoice.attempt_count },
   });
 
-  // Update status to past_due
-  const subscriptionId = getSubscriptionIdFromInvoice(invoice);
-  await updateSubscriptionStatus(
-    customer.id,
-    "past_due",
-    subscriptionId,
-    null
-  );
+  await updateSubscriptionStatus(customer.id, "past_due", subscriptionId, null);
 
-  // Schedule automatic payment retry
   await scheduleRetry({
     customerId: customer.id,
     stripeInvoiceId: invoice.id,
   });
 
-  // Queue the full failure email sequence
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   await queuePaymentFailureSequence({
     customerId: customer.id,
     email: customer.email,
@@ -210,12 +188,15 @@ async function handleSubscriptionUpdated(event: Stripe.Event) {
     metadata: { subscription_status: subscription.status },
   });
 
-  await updateSubscriptionStatus(
-    customer.id,
-    subscription.status,
-    subscription.id,
-    null
-  );
+  // Sync MRR
+  if (subscription.items?.data?.[0]?.price?.unit_amount) {
+    let mrr = subscription.items.data[0].price.unit_amount;
+    const interval = subscription.items.data[0].price.recurring?.interval;
+    if (interval === "year") mrr = Math.round(mrr / 12);
+    await updateCustomerMRR(customer.id, mrr);
+  }
+
+  await updateSubscriptionStatus(customer.id, subscription.status, subscription.id, null);
 }
 
 async function handleSubscriptionDeleted(event: Stripe.Event) {
@@ -237,9 +218,36 @@ async function handleSubscriptionDeleted(event: Stripe.Event) {
   });
 
   await updateSubscriptionStatus(customer.id, "canceled", null, null);
-
-  // Cancel any pending retries/emails
   await cancelPendingFailureEmails(customer.id);
+}
+
+async function handleTrialWillEnd(event: Stripe.Event) {
+  const subscription = event.data.object as Stripe.Subscription;
+  const stripeCustomerId = getCustomerIdString(subscription.customer);
+  if (!stripeCustomerId) return;
+
+  const customer = await findCustomerByStripeId(stripeCustomerId);
+  if (!customer) return;
+
+  await logPaymentEvent({
+    stripeEventId: event.id,
+    eventType: event.type,
+    customerId: customer.id,
+    amount: null,
+    currency: null,
+    status: "pending",
+    metadata: { trial_end: subscription.trial_end },
+  });
+
+  // Check if customer has a payment method
+  const stripeCustomer = await stripe.customers.retrieve(stripeCustomerId);
+  if (stripeCustomer.deleted) return;
+
+  const hasPaymentMethod = !!(stripeCustomer as Stripe.Customer).invoice_settings?.default_payment_method;
+
+  if (!hasPaymentMethod) {
+    await updateCustomerRisk(customer.id, "at_risk", "Trial ending soon");
+  }
 }
 
 async function handleCustomerUpsert(event: Stripe.Event) {
@@ -255,5 +263,16 @@ async function handleCustomerUpsert(event: Stripe.Event) {
     metadata: { stripe_customer_id: stripeCustomer.id },
   });
 
-  await upsertCustomerFromStripe(stripeCustomer);
+  // Fetch active subscription for MRR
+  let subscription: Stripe.Subscription | null = null;
+  try {
+    const subs = await stripe.subscriptions.list({
+      customer: stripeCustomer.id,
+      status: "all",
+      limit: 1,
+    });
+    subscription = subs.data[0] || null;
+  } catch { /* ignore */ }
+
+  await upsertCustomerFromStripe(stripeCustomer, subscription);
 }

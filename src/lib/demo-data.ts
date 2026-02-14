@@ -1,0 +1,230 @@
+import type { Customer, PaymentEvent } from "@/types/database";
+
+/**
+ * Sample data shown before Stripe is connected.
+ * Mirrors LeakGuard-style revenue visibility.
+ */
+
+const now = new Date();
+const daysAgo = (d: number) => new Date(now.getTime() - d * 86400000).toISOString();
+
+export const DEMO_CUSTOMERS: Customer[] = [
+  {
+    id: "demo-1",
+    email: "alex@startup.io",
+    stripe_customer_id: "cus_demo1",
+    subscription_status: "past_due",
+    subscription_id: "sub_demo1",
+    current_period_end: daysAgo(-5),
+    mrr_cents: 14900,
+    risk_status: "at_risk",
+    issue_type: "Failed renewal (3rd retry)",
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(90),
+    updated_at: daysAgo(1),
+  },
+  {
+    id: "demo-2",
+    email: "team@agency.com",
+    stripe_customer_id: "cus_demo2",
+    subscription_status: "canceled",
+    subscription_id: null,
+    current_period_end: daysAgo(3),
+    mrr_cents: 7900,
+    risk_status: "lost",
+    issue_type: "Trial expired (no card)",
+    trial_ends_at: daysAgo(3),
+    has_payment_method: false,
+    created_at: daysAgo(45),
+    updated_at: daysAgo(3),
+  },
+  {
+    id: "demo-3",
+    email: "ops@fintech.co",
+    stripe_customer_id: "cus_demo3",
+    subscription_status: "active",
+    subscription_id: "sub_demo3",
+    current_period_end: daysAgo(-25),
+    mrr_cents: 29900,
+    risk_status: "recovered",
+    issue_type: "Payment recovered",
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(120),
+    updated_at: daysAgo(2),
+  },
+  {
+    id: "demo-4",
+    email: "billing@iecomm.shop",
+    stripe_customer_id: "cus_demo4",
+    subscription_status: "canceled",
+    subscription_id: null,
+    current_period_end: daysAgo(14),
+    mrr_cents: 4900,
+    risk_status: "churned",
+    issue_type: "Canceled post-failure",
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(200),
+    updated_at: daysAgo(14),
+  },
+  {
+    id: "demo-5",
+    email: "cfo@b2b-saas.io",
+    stripe_customer_id: "cus_demo5",
+    subscription_status: "past_due",
+    subscription_id: "sub_demo5",
+    current_period_end: daysAgo(-2),
+    mrr_cents: 14900,
+    risk_status: "pending",
+    issue_type: "Failed renewal (1st retry)",
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(60),
+    updated_at: daysAgo(0),
+  },
+  {
+    id: "demo-6",
+    email: "admin@designstudio.co",
+    stripe_customer_id: "cus_demo6",
+    subscription_status: "active",
+    subscription_id: "sub_demo6",
+    current_period_end: daysAgo(-18),
+    mrr_cents: 9900,
+    risk_status: "healthy",
+    issue_type: null,
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(150),
+    updated_at: daysAgo(0),
+  },
+  {
+    id: "demo-7",
+    email: "founder@mvp.dev",
+    stripe_customer_id: "cus_demo7",
+    subscription_status: "trialing",
+    subscription_id: "sub_demo7",
+    current_period_end: daysAgo(-3),
+    mrr_cents: 4900,
+    risk_status: "at_risk",
+    issue_type: "Trial ending soon",
+    trial_ends_at: daysAgo(-3),
+    has_payment_method: false,
+    created_at: daysAgo(11),
+    updated_at: daysAgo(0),
+  },
+  {
+    id: "demo-8",
+    email: "payments@bigcorp.com",
+    stripe_customer_id: "cus_demo8",
+    subscription_status: "active",
+    subscription_id: "sub_demo8",
+    current_period_end: daysAgo(-20),
+    mrr_cents: 49900,
+    risk_status: "healthy",
+    issue_type: null,
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(300),
+    updated_at: daysAgo(1),
+  },
+  {
+    id: "demo-9",
+    email: "tech@growthco.io",
+    stripe_customer_id: "cus_demo9",
+    subscription_status: "active",
+    subscription_id: "sub_demo9",
+    current_period_end: daysAgo(-10),
+    mrr_cents: 14900,
+    risk_status: "recovered",
+    issue_type: "Payment recovered",
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(80),
+    updated_at: daysAgo(5),
+  },
+  {
+    id: "demo-10",
+    email: "hello@freelancer.me",
+    stripe_customer_id: "cus_demo10",
+    subscription_status: "canceled",
+    subscription_id: null,
+    current_period_end: daysAgo(30),
+    mrr_cents: 2900,
+    risk_status: "lost",
+    issue_type: "Trial expired (no card)",
+    trial_ends_at: daysAgo(30),
+    has_payment_method: false,
+    created_at: daysAgo(44),
+    updated_at: daysAgo(30),
+  },
+  {
+    id: "demo-11",
+    email: "dev@saasbuilder.com",
+    stripe_customer_id: "cus_demo11",
+    subscription_status: "past_due",
+    subscription_id: "sub_demo11",
+    current_period_end: daysAgo(-1),
+    mrr_cents: 9900,
+    risk_status: "at_risk",
+    issue_type: "Failed renewal (2nd retry)",
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(100),
+    updated_at: daysAgo(0),
+  },
+  {
+    id: "demo-12",
+    email: "support@cloudops.io",
+    stripe_customer_id: "cus_demo12",
+    subscription_status: "active",
+    subscription_id: "sub_demo12",
+    current_period_end: daysAgo(-15),
+    mrr_cents: 29900,
+    risk_status: "healthy",
+    issue_type: null,
+    trial_ends_at: null,
+    has_payment_method: true,
+    created_at: daysAgo(250),
+    updated_at: daysAgo(0),
+  },
+];
+
+export const DEMO_EVENTS: PaymentEvent[] = [
+  { id: "evt-1", stripe_event_id: "evt_demo1", event_type: "invoice.payment_failed", customer_id: "demo-1", amount: 14900, currency: "usd", status: "failed", metadata: { attempt: 3 }, created_at: daysAgo(1) },
+  { id: "evt-2", stripe_event_id: "evt_demo2", event_type: "invoice.payment_succeeded", customer_id: "demo-3", amount: 29900, currency: "usd", status: "succeeded", metadata: null, created_at: daysAgo(2) },
+  { id: "evt-3", stripe_event_id: "evt_demo3", event_type: "invoice.payment_failed", customer_id: "demo-5", amount: 14900, currency: "usd", status: "failed", metadata: { attempt: 1 }, created_at: daysAgo(0) },
+  { id: "evt-4", stripe_event_id: "evt_demo4", event_type: "customer.subscription.deleted", customer_id: "demo-4", amount: null, currency: null, status: "failed", metadata: null, created_at: daysAgo(14) },
+  { id: "evt-5", stripe_event_id: "evt_demo5", event_type: "invoice.payment_succeeded", customer_id: "demo-9", amount: 14900, currency: "usd", status: "succeeded", metadata: null, created_at: daysAgo(5) },
+  { id: "evt-6", stripe_event_id: "evt_demo6", event_type: "invoice.payment_failed", customer_id: "demo-11", amount: 9900, currency: "usd", status: "failed", metadata: { attempt: 2 }, created_at: daysAgo(0) },
+  { id: "evt-7", stripe_event_id: "evt_demo7", event_type: "invoice.payment_succeeded", customer_id: "demo-6", amount: 9900, currency: "usd", status: "succeeded", metadata: null, created_at: daysAgo(3) },
+  { id: "evt-8", stripe_event_id: "evt_demo8", event_type: "invoice.payment_succeeded", customer_id: "demo-8", amount: 49900, currency: "usd", status: "succeeded", metadata: null, created_at: daysAgo(1) },
+];
+
+/** Compute revenue metrics from demo data */
+export function computeDemoRevenueMetrics(customers: Customer[]) {
+  const atRiskCustomers = customers.filter(c => c.risk_status === "at_risk" || c.risk_status === "pending");
+  const recoveredCustomers = customers.filter(c => c.risk_status === "recovered");
+  const lostCustomers = customers.filter(c => c.risk_status === "lost" || c.risk_status === "churned");
+  const trialExpired = customers.filter(c =>
+    c.issue_type?.includes("Trial expired") || (c.subscription_status === "trialing" && c.trial_ends_at && new Date(c.trial_ends_at) < new Date() && !c.has_payment_method)
+  );
+
+  return {
+    revenueAtRisk: atRiskCustomers.reduce((s, c) => s + c.mrr_cents, 0),
+    recovered: recoveredCustomers.reduce((s, c) => s + c.mrr_cents, 0),
+    permanentlyLost: lostCustomers.reduce((s, c) => s + c.mrr_cents, 0),
+    silentExpirations: trialExpired.reduce((s, c) => s + c.mrr_cents, 0),
+    totalMRR: customers.reduce((s, c) => s + c.mrr_cents, 0),
+    activeCustomers: customers.filter(c => c.subscription_status === "active").length,
+    atRiskCount: atRiskCustomers.length,
+    recoveredCount: recoveredCustomers.length,
+    lostCount: lostCustomers.length,
+  };
+}
+
+export function isDemoMode(): boolean {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  return !url || url === "https://your-project.supabase.co" || url.includes("your-project");
+}

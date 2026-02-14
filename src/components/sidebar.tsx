@@ -5,12 +5,12 @@ import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 import {
   LayoutDashboard,
-  CreditCard,
   Mail,
   RefreshCw,
   Activity,
   Users,
   Shield,
+  Zap,
 } from "lucide-react";
 
 const navigation = [
@@ -26,7 +26,6 @@ export function Sidebar() {
 
   return (
     <aside className="fixed inset-y-0 left-0 z-50 w-64 border-r bg-card">
-      {/* Logo */}
       <div className="flex h-16 items-center gap-2 border-b px-6">
         <Shield className="h-7 w-7 text-primary" />
         <span className="text-xl font-bold tracking-tight">
@@ -34,21 +33,16 @@ export function Sidebar() {
         </span>
       </div>
 
-      {/* Nav */}
       <nav className="space-y-1 p-4">
         {navigation.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+          const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
           return (
             <Link
               key={item.name}
               href={item.href}
               className={clsx(
                 "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               <item.icon className="h-4.5 w-4.5" />
@@ -58,8 +52,14 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Footer */}
-      <div className="absolute bottom-0 left-0 right-0 border-t p-4">
+      <div className="absolute bottom-0 left-0 right-0 p-4 space-y-3">
+        <Link
+          href="/connect-stripe"
+          className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary/20 transition-colors"
+        >
+          <Zap className="h-4 w-4" />
+          Connect Stripe
+        </Link>
         <div className="rounded-lg bg-muted/50 p-3">
           <p className="text-xs font-medium text-muted-foreground">System Status</p>
           <div className="mt-1 flex items-center gap-1.5">
